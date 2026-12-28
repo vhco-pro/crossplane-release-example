@@ -1,0 +1,7 @@
+apiVersion: provenance.example.org/v1alpha1
+kind: Message
+metadata:
+  name: provenance-example
+  namespace: demo
+spec:
+  message: Crossplane release provenance fixture
