@@ -3,18 +3,19 @@ name: Crossplane provenance rehearsal
 on:
   push:
     tags: ['v0.0.*']
-  workflow_dispatch:
+  pull_request:
 
 permissions: {}
 
 jobs:
   release:
+    if: github.ref_type == 'tag'
     permissions:
       attestations: write
       contents: write
       id-token: write
       packages: write
-    uses: vhco-pro/crossplane-release-workflow/.github/workflows/crossplane.yml@1673919d218ba3a8fc2d383e38e8e158904dd210 # review branch
+    uses: vhco-pro/crossplane-release-workflow/.github/workflows/crossplane.yml@1d2a4f55e6f4881e96eef670df6920a4f436cb58 # review branch
     with:
       source: chart
       format: helm
@@ -24,6 +25,7 @@ jobs:
 
   verify:
     needs: release
+    if: ${{ always() && (needs.release.result == 'success' || (github.event_name == 'pull_request' && needs.release.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -35,8 +37,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tests/go.mod
+          cache: false
+
       - name: Verify the release from a consumer job
         shell: bash
+        working-directory: tests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./scripts/verify-release
+        run: go test -mod=readonly -count=1 -v ./...
